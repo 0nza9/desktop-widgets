@@ -12,8 +12,6 @@ namespace PhotoFrame
     // Every change is applied live.
     public abstract class SettingsBase : Window
     {
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunName = "PhotoFrameWidget";
         protected static readonly string[] Swatches = { "#FF141414", "#FFF2EEE6", "#FF5A3E26", "#FFB08D57", "#FF2B3A42", "#FF6E1E1E", "#00000000" };
 
         protected Config C;
@@ -60,14 +58,16 @@ namespace PhotoFrame
         {
             layerCombo.SelectedIndex = C.Layer == "Normal" ? 1 : C.Layer == "Topmost" ? 2 : 0;
             stackCombo.SelectedIndex = Math.Max(0, Math.Min(2, C.StackLevel));
-            startupChk.IsChecked = GetStartup();
+            startupOn = GetStartup();
+            startupChk.IsChecked = startupOn;
         }
 
         protected void ApplyCommon()
         {
             C.Layer = layerCombo.SelectedIndex == 1 ? "Normal" : layerCombo.SelectedIndex == 2 ? "Topmost" : "Desktop";
             if (stackCombo.SelectedIndex >= 0) C.StackLevel = stackCombo.SelectedIndex;
-            if (startupChk.IsChecked == true != GetStartup()) SetStartup(startupChk.IsChecked == true);
+            bool want = startupChk.IsChecked == true;
+            if (want != startupOn) { SetStartup(want); startupOn = GetStartup(); }
         }
 
         // ---------------------------------------------------------------- layout helpers
@@ -166,66 +166,10 @@ namespace PhotoFrame
             try { ColorConverter.ConvertFromString(s.Trim()); return true; } catch { return false; }
         }
 
-        // ---------------------------------------------------------------- autostart
+        // ---------------------------------------------------------------- autostart (see Startup.cs)
 
-        // Windows also keeps an approval record per startup entry (Task Manager > Startup apps).
-        // Some builds skip entries that have no record, so we write one ("enabled") together with the Run value.
-        const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-        static readonly byte[] Enabled = { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-
-        static string ExeCommand { get { return "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\""; } }
-
-        // null = no record, true = disabled in Task Manager, false = enabled
-        static bool? DisabledInTaskManager()
-        {
-            using (var k = Registry.CurrentUser.OpenSubKey(ApprovedKey))
-            {
-                var v = k == null ? null : k.GetValue(RunName) as byte[];
-                if (v == null || v.Length == 0) return null;
-                return (v[0] & 1) == 1;
-            }
-        }
-
-        static bool GetStartup()
-        {
-            using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
-                if (k == null || k.GetValue(RunName) == null) return false;
-            return DisabledInTaskManager() != true;
-        }
-
-        static void SetStartup(bool on)
-        {
-            using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
-            {
-                if (on) k.SetValue(RunName, ExeCommand);
-                else k.DeleteValue(RunName, false);
-            }
-            using (var a = Registry.CurrentUser.CreateSubKey(ApprovedKey))
-            {
-                if (on) a.SetValue(RunName, Enabled, RegistryValueKind.Binary);
-                else a.DeleteValue(RunName, false);
-            }
-        }
-
-        // At launch: if "Start with Windows" is on, keep the entry pointing at this exe (it may have been moved)
-        // and add the missing approval record. Never overrides a "Disabled" set in Task Manager.
-        public static void RepairStartup()
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
-                {
-                    if (k == null || k.GetValue(RunName) == null) return;
-                    bool? disabled = DisabledInTaskManager();
-                    if (disabled == true) return;
-                    if (!string.Equals(k.GetValue(RunName) as string, ExeCommand, StringComparison.OrdinalIgnoreCase))
-                        k.SetValue(RunName, ExeCommand);
-                    if (disabled == null)
-                        using (var a = Registry.CurrentUser.CreateSubKey(ApprovedKey))
-                            a.SetValue(RunName, Enabled, RegistryValueKind.Binary);
-                }
-            }
-            catch { }
-        }
+        bool startupOn;
+        static bool GetStartup() { return Startup.IsEnabled(); }
+        static void SetStartup(bool on) { Startup.Set(on); }
     }
 }

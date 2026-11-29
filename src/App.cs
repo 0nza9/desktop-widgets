@@ -70,7 +70,7 @@ namespace PhotoFrame
         public static void Start(System.Windows.Application app)
         {
             App = app;
-            SettingsBase.RepairStartup();
+            Startup.Repair();
             var ids = Config.ListIds();
             if (ids.Count == 0) NewWidget("Photo");
             else foreach (var id in ids) Open(Config.Load(id));

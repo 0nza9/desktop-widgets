@@ -27,7 +27,7 @@ Requires Windows 10 or 11. The .NET Framework 4.8 it uses is already part of Win
 - **Weather:** double-click to refresh. Choose a city in Settings and click **Find**.
 - **Settings › Layer:** *On desktop* (behind your windows, survives Win+D), *Normal* or *Always on top*.
 - **Settings › Stacking:** Back, Middle or Front among desktop widgets. For example, put stickers on Front so they stay above the frames.
-- **Settings › Start with Windows**.
+- **Settings › Start with Windows**: creates a per-user scheduled task named `DesktopWidgets` that runs when you sign in. No admin rights needed; unticking removes it.
 - Lost a widget off-screen? Use the tray icon › **Gather widgets to screen center**.
 
 ### Making a sticker
