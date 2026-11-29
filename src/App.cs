@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Windows.Media.Imaging;
 using System.Linq;
 using System.Windows.Threading;
 using System.Runtime.Versioning;
@@ -76,6 +78,9 @@ namespace PhotoFrame
             menu.Items.Add("New photo frame", null, delegate { NewWidget("Photo"); });
             menu.Items.Add("New weather widget", null, delegate { NewWidget("Weather"); });
             menu.Items.Add("New locked note", null, delegate { NewWidget("Note"); });
+            menu.Items.Add("New sticker from file…", null, delegate { NewStickerFromDialog(); });
+            menu.Items.Add("New sticker from clipboard", null, delegate { NewStickerFromClipboard(); });
+            menu.Items.Add(new WF.ToolStripSeparator());
             menu.Items.Add("Gather widgets to screen center", null, delegate { Gather(); });
             menu.Items.Add(new WF.ToolStripSeparator());
             menu.Items.Add("Exit", null, delegate { ExitAll(); });
@@ -115,8 +120,10 @@ namespace PhotoFrame
         {
             if (!f.AllowSettingsAndRemove()) return;
             var note = f as NoteWindow;
+            bool managedSticker = f.Cfg.StickerManaged && StickerMaker.IsManagedFolder(f.Cfg.Folder);
             string msg = note != null
                 ? "Remove this note widget?\nThe note text will be permanently deleted."
+                : managedSticker ? "Remove this sticker?\n(The original image file you used is not touched.)"
                 : "Remove this widget?\n(Your images are not touched.)";
             if (ask && MessageBox.Show(msg, "Desktop widgets",
                     MessageBoxButton.YesNo, note != null ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -124,7 +131,122 @@ namespace PhotoFrame
             if (note != null) note.DeleteNoteFile();
             f.Cfg.Delete();
             f.CloseRemoved();
+            // the sticker's own copy (made by the app) goes away with it
+            if (managedSticker) { try { Directory.Delete(f.Cfg.Folder, true); } catch { } }
             if (Frames.Count == 0) ExitAll();
+        }
+
+        // ---------------------------------------------------------------- stickers
+
+        public static void NewStickerFromDialog()
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Choose images to turn into stickers",
+                Filter = "Images|*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.tif;*.tiff;*.webp",
+                Multiselect = true
+            };
+            if (dlg.ShowDialog() == true) NewStickers(dlg.FileNames, null);
+        }
+
+        public static void NewStickerFromClipboard()
+        {
+            try
+            {
+                if (Clipboard.ContainsFileDropList())
+                {
+                    var files = new List<string>();
+                    foreach (string s in Clipboard.GetFileDropList()) if (StickerMaker.IsImageFile(s)) files.Add(s);
+                    if (files.Count > 0) { NewStickers(files.ToArray(), null); return; }
+                }
+                BitmapSource bmp = null;
+                var data = Clipboard.GetDataObject();
+                if (data != null && data.GetDataPresent("PNG"))      // browsers put a PNG here: keeps transparency
+                {
+                    var ms = data.GetData("PNG") as MemoryStream;
+                    if (ms != null) bmp = BitmapFrame.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                }
+                if (bmp == null && Clipboard.ContainsImage()) bmp = Clipboard.GetImage();
+                if (bmp == null) { Notify("No image in the clipboard", "Copy an image first (e.g. right-click › Copy image in a browser)."); return; }
+                bmp.Freeze();
+
+                Config c = NewStickerConfig();
+                string orig = Path.Combine(c.Folder, StickerMaker.OriginalDir, "source.png");
+                Directory.CreateDirectory(Path.GetDirectoryName(orig));
+                StickerMaker.SavePng(bmp, orig);
+                BuildSticker(c, null, 0);
+            }
+            catch (Exception ex) { Notify("Could not read the clipboard", ex.Message); }
+        }
+
+        public static void NewStickers(string[] files, System.Windows.Point? center)
+        {
+            for (int i = 0; i < files.Length; i++)
+            {
+                try
+                {
+                    Config c = NewStickerConfig();
+                    string orig = Path.Combine(c.Folder, StickerMaker.OriginalDir, "source" + Path.GetExtension(files[i]).ToLowerInvariant());
+                    Directory.CreateDirectory(Path.GetDirectoryName(orig));
+                    File.Copy(files[i], orig, true);
+                    BuildSticker(c, center, i);
+                }
+                catch (Exception ex) { Notify("Could not make a sticker", Path.GetFileName(files[i]) + ": " + ex.Message); }
+            }
+        }
+
+        // reserves an id + folder and applies the sticker look
+        static Config NewStickerConfig()
+        {
+            var c = new Config(Config.NextId());
+            c.Kind = "Photo";
+            c.StickerManaged = true;
+            c.Folder = Path.Combine(StickerMaker.StickersRoot, c.Id);
+            ApplyStickerLook(c);
+            c.IntervalSec = 0; c.Shuffle = false;
+            c.Save();
+            return c;
+        }
+
+        public static void ApplyStickerLook(Config c)
+        {
+            c.FrameColor = "#00000000"; c.BorderSize = 0; c.Shape = "Rectangle"; c.CornerRadius = 0;
+            c.Fit = "Fit"; c.KeepAspect = true; c.Sharpen = 0; c.StackLevel = 2;
+        }
+
+        static void BuildSticker(Config c, System.Windows.Point? center, int offset)
+        {
+            string orig = StickerMaker.OriginalPath(c.Folder), outPng = StickerMaker.OutputPath(c.Folder);
+            StickerMaker.ProcessAsync(orig, outPng, c.RemoveBg, c.BgTolerance, c.RemoveEnclosed, App.Dispatcher, delegate(string status)
+            {
+                if (!File.Exists(outPng)) { Notify("Could not make a sticker", status); c.Delete(); return; }
+                int pw = 300, ph = 300;
+                try
+                {
+                    using (var fs = File.OpenRead(outPng))
+                    {
+                        var fr = BitmapDecoder.Create(fs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+                        pw = fr.PixelWidth; ph = fr.PixelHeight;
+                    }
+                }
+                catch { }
+                double w = Math.Min(320, Math.Max(60, pw));
+                c.Width = w + WidgetBase.TB;
+                c.Height = w * ph / Math.Max(1, pw);
+                var wa = SystemParameters.WorkArea;
+                var ctr = center.HasValue ? center.Value : new System.Windows.Point(wa.Left + wa.Width / 2, wa.Top + wa.Height / 2);
+                c.Left = ctr.X - w / 2 + offset * 30;
+                c.Top = ctr.Y - c.Height / 2 + offset * 30;
+                c.CurrentImage = outPng;
+                c.Save();
+                Open(c);
+                if (!status.StartsWith("Background removed") && !status.StartsWith("Already")) Notify("Sticker created", status);
+            });
+        }
+
+        public static void Notify(string title, string text)
+        {
+            if (Tray != null) Tray.ShowBalloonTip(6000, title, text, WF.ToolTipIcon.Info);
         }
 
         static void Gather()

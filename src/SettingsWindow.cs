@@ -15,10 +15,31 @@ namespace PhotoFrame
         CheckBox subChk, shuffleChk, aspectChk;
         ComboBox fitCombo, shapeCombo;
         Slider radiusSlider, borderSlider, opacitySlider, sharpSlider, rotSlider;
+        // sticker background (only for stickers made by the app)
+        CheckBox removeBgChk, enclosedChk;
+        Slider tolSlider;
+        TextBlock bgStatus;
+        string bgKey;
+        System.Windows.Threading.DispatcherTimer bgTimer;
 
-        public SettingsWindow(FrameWindow f) : base(f.Cfg, "Photo Frame – Settings")
+        public SettingsWindow(FrameWindow f) : base(f.Cfg, f.Cfg.StickerManaged ? "Sticker – Settings" : "Photo Frame – Settings")
         {
             F = f;
+
+            if (C.StickerManaged)
+            {
+                removeBgChk = Check("Remove background automatically");
+                AddRow("Background", removeBgChk);
+                AddRow("Tolerance", SliderRow(5, 150, 1, out tolSlider));
+                tolSlider.ToolTip = "Higher = removes more of the colors close to the background";
+                enclosedChk = Check("Also remove enclosed areas (gaps inside the shape)");
+                AddRow("", enclosedChk);
+                bgStatus = new TextBlock { Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+                AddRow("", bgStatus);
+                bgTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+                bgTimer.Tick += delegate { bgTimer.Stop(); Reprocess(); };
+                AddSeparator();
+            }
 
             folderBox = new TextBox { VerticalContentAlignment = VerticalAlignment.Center };
             folderBox.LostFocus += delegate { Apply(); };
@@ -41,6 +62,20 @@ namespace PhotoFrame
             shuffleChk = Check("Shuffle order"); AddRow("", shuffleChk);
 
             AddSeparator();
+
+            var stickerBtn = new Button
+            {
+                Content = "Make it a sticker (transparent, no frame, on top)", Padding = new Thickness(10, 2, 10, 2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                ToolTip = "For PNGs with a transparent background: removes the frame color and border, fits the image and keeps it above other widgets"
+            };
+            stickerBtn.Click += delegate
+            {
+                Manager.ApplyStickerLook(C);
+                Reload();
+                F.ApplyConfig();
+            };
+            AddRow("", stickerBtn);
 
             fitCombo = Combo("Fill frame (crop)", "Fit whole image");
             AddRow("Image fit", fitCombo);
@@ -80,8 +115,26 @@ namespace PhotoFrame
             borderSlider.Value = C.BorderSize;
             colorBox.Text = C.FrameColor;
             opacitySlider.Value = C.Opacity;
+            if (C.StickerManaged)
+            {
+                removeBgChk.IsChecked = C.RemoveBg;
+                tolSlider.Value = C.BgTolerance;
+                enclosedChk.IsChecked = C.RemoveEnclosed;
+                bgKey = BgKey();
+            }
             LoadCommon();
             loading = false;
+        }
+
+        string BgKey() { return C.RemoveBg + "|" + C.BgTolerance + "|" + C.RemoveEnclosed; }
+
+        void Reprocess()
+        {
+            string orig = StickerMaker.OriginalPath(C.Folder);
+            if (orig == null) { bgStatus.Text = "Original image not found"; return; }
+            bgStatus.Text = "Processing…";
+            StickerMaker.ProcessAsync(orig, StickerMaker.OutputPath(C.Folder), C.RemoveBg, C.BgTolerance, C.RemoveEnclosed, Dispatcher,
+                delegate(string status) { bgStatus.Text = status; F.ReloadImage(); });
         }
 
         protected override void Apply()
@@ -101,6 +154,14 @@ namespace PhotoFrame
             C.BorderSize = borderSlider.Value;
             if (ValidColor(colorBox.Text)) C.FrameColor = colorBox.Text.Trim();
             C.Opacity = opacitySlider.Value;
+            if (C.StickerManaged)
+            {
+                C.RemoveBg = removeBgChk.IsChecked == true;
+                C.BgTolerance = tolSlider.Value;
+                C.RemoveEnclosed = enclosedChk.IsChecked == true;
+                string k = BgKey();
+                if (k != bgKey) { bgKey = k; bgTimer.Stop(); bgTimer.Start(); }
+            }
             ApplyCommon();
             F.ApplyConfig();
         }

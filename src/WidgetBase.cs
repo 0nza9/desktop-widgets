@@ -97,6 +97,22 @@ namespace PhotoFrame
             MouseEnter += delegate { hideTimer.Stop(); SetToolbarVisible(true); };
             MouseLeave += delegate { hideTimer.Stop(); hideTimer.Start(); };
             PreviewMouseDown += delegate { Touch = ++Manager.TouchCounter; Manager.ScheduleRestack(); };
+
+            // drop image files on any widget -> new sticker(s) right there
+            AllowDrop = true;
+            PreviewDragOver += delegate(object s, DragEventArgs e)
+            {
+                e.Effects = DroppedImages(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            PreviewDrop += delegate(object s, DragEventArgs e)
+            {
+                var files = DroppedImages(e.Data);
+                if (files.Length == 0) return;
+                e.Handled = true;
+                Point p = e.GetPosition(this);
+                Manager.NewStickers(files, new Point(Left + p.X, Top + p.Y));
+            };
             Closing += delegate { if (!removed) SaveNow(); OnWidgetClosing(); };
         }
 
@@ -153,6 +169,8 @@ namespace PhotoFrame
             AddItem(m, "New photo frame", delegate { Manager.NewWidget("Photo"); });
             AddItem(m, "New weather widget", delegate { Manager.NewWidget("Weather"); });
             AddItem(m, "New locked note", delegate { Manager.NewWidget("Note"); });
+            AddItem(m, "New sticker from file…", delegate { Manager.NewStickerFromDialog(); });
+            AddItem(m, "New sticker from clipboard", delegate { Manager.NewStickerFromClipboard(); });
             AddItem(m, "Remove this widget", delegate { Manager.Remove(this, true); });
             m.Items.Add(new Separator());
             AddItem(m, "Exit all widgets", Manager.ExitAll);
@@ -309,6 +327,14 @@ namespace PhotoFrame
         }
 
         // ---------------------------------------------------------------- helpers
+
+        static string[] DroppedImages(IDataObject data)
+        {
+            if (data == null || !data.GetDataPresent(DataFormats.FileDrop)) return new string[0];
+            var files = data.GetData(DataFormats.FileDrop) as string[];
+            if (files == null) return new string[0];
+            return Array.FindAll(files, StickerMaker.IsImageFile);
+        }
 
         protected static DispatcherTimer MakeTimer(int ms, EventHandler tick)
         {

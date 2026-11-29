@@ -32,13 +32,17 @@ Requires Windows 10 or 11. The .NET Framework 4.8 it uses is already part of Win
 
 ### Making a sticker
 
-Use a PNG with a transparent background, in its own folder. Then, in the frame's Settings:
+**Drag an image file onto any widget**, or use the tray icon or right-click › **New sticker from file…** or **New sticker from clipboard** (e.g. after *Copy image* in a browser). The sticker appears with:
 
-- **Frame color:** the transparent swatch
-- **Border thickness:** 0
-- **Image fit:** Fit whole image
-- **Frame follows image proportions:** on
-- **Stacking:** Front
+- **Plain backgrounds removed automatically**: white, black or any solid color, with soft edges cleaned of the background color.
+- **Images that already have transparency kept as they are.**
+- **Empty margins trimmed**, no frame, and stacking set to Front.
+
+In the sticker's settings you can adjust the **tolerance** (how much of the background color to remove) and **remove enclosed areas** (gaps inside the shape, like between a guitar's neck and body). Changes apply live, and your original file is never modified.
+
+Busy backgrounds (rooms, landscapes) need an AI cut-out: use **Paint › Remove background** in Windows 11, save as PNG, then drop that in.
+
+An existing photo frame showing a transparent PNG can be switched with **Settings › Make it a sticker**.
 
 ## Privacy
 

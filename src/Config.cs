@@ -29,6 +29,12 @@ namespace PhotoFrame
         public bool RequireHello = true;      // Windows Hello (PIN / face / fingerprint) to open
         public int AutoLockMin = 5;           // relock after inactivity; 0 = only when Windows locks
 
+        // ---- sticker made by the app (image copy lives in %APPDATA%\PhotoFrameWidget\stickers\<id>)
+        public bool StickerManaged = false;
+        public bool RemoveBg = true;
+        public double BgTolerance = 40;
+        public bool RemoveEnclosed = false;
+
         // ---- photo
         public string Folder = "";
         public bool IncludeSubfolders = false;

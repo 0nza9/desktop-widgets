@@ -54,6 +54,13 @@ namespace PhotoFrame
 
         protected override void OnBodyDoubleClick() { OpenCurrent(); }
 
+        // the image file changed on disk (e.g. sticker re-processed): show the new version
+        public void ReloadImage()
+        {
+            if (currentPath != null) LoadImage(currentPath, false);
+            else RescanFolder(false);
+        }
+
         // ---------------------------------------------------------------- UI
 
         void Build()
