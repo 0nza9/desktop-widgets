@@ -18,7 +18,7 @@ namespace PhotoFrame
         protected bool loading;
         protected Grid grid;
         ComboBox layerCombo, stackCombo;
-        CheckBox startupChk;
+        CheckBox startupChk, toolbarChk;
 
         protected SettingsBase(Config c, string title)
         {
@@ -47,6 +47,7 @@ namespace PhotoFrame
             stackCombo = Combo("Back (below other widgets)", "Middle", "Front (above other widgets)");
             stackCombo.ToolTip = "Order between widgets that are on the desktop layer. Same level: last clicked is on top.";
             AddRow("Stacking", stackCombo);
+            toolbarChk = Check("Show toolbar on hover (everything is also in the right-click menu)"); AddRow("Toolbar", toolbarChk);
             startupChk = Check("Start with Windows"); AddRow("", startupChk);
 
             var close = new Button { Content = "Close", Padding = new Thickness(18, 4, 18, 4), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0), IsDefault = true, IsCancel = true };
@@ -58,6 +59,7 @@ namespace PhotoFrame
         {
             layerCombo.SelectedIndex = C.Layer == "Normal" ? 1 : C.Layer == "Topmost" ? 2 : 0;
             stackCombo.SelectedIndex = Math.Max(0, Math.Min(2, C.StackLevel));
+            toolbarChk.IsChecked = C.ShowToolbar;
             startupOn = GetStartup();
             startupChk.IsChecked = startupOn;
         }
@@ -65,6 +67,7 @@ namespace PhotoFrame
         protected void ApplyCommon()
         {
             C.Layer = layerCombo.SelectedIndex == 1 ? "Normal" : layerCombo.SelectedIndex == 2 ? "Topmost" : "Desktop";
+            C.ShowToolbar = toolbarChk.IsChecked == true;
             if (stackCombo.SelectedIndex >= 0) C.StackLevel = stackCombo.SelectedIndex;
             bool want = startupChk.IsChecked == true;
             if (want != startupOn) { SetStartup(want); startupOn = GetStartup(); }

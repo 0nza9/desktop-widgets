@@ -31,7 +31,7 @@ namespace PhotoFrame
         Grid root;
         Border toolbar, grip;
         TextBlock lockGlyph;
-        MenuItem lockItem;
+        MenuItem lockItem, toolbarItem;
         DispatcherTimer saveTimer, hideTimer;
 
         protected WidgetBase(Config cfg)
@@ -165,6 +165,9 @@ namespace PhotoFrame
             AddMenuItems(m);
             AddItem(m, "Settings…", OpenSettings);
             lockItem = AddItem(m, "Lock", ToggleLock);
+            toolbarItem = new MenuItem { Header = "Show toolbar on hover", IsCheckable = true };
+            toolbarItem.Click += delegate { SetShowToolbar(toolbarItem.IsChecked); };
+            m.Items.Add(toolbarItem);
             m.Items.Add(new Separator());
             AddItem(m, "New photo frame", delegate { Manager.NewWidget("Photo"); });
             AddItem(m, "New weather widget", delegate { Manager.NewWidget("Weather"); });
@@ -174,7 +177,11 @@ namespace PhotoFrame
             AddItem(m, "Remove this widget", delegate { Manager.Remove(this, true); });
             m.Items.Add(new Separator());
             AddItem(m, "Exit all widgets", Manager.ExitAll);
-            m.Opened += delegate { lockItem.Header = Cfg.Locked ? "Unlock" : "Lock"; };
+            m.Opened += delegate
+            {
+                lockItem.Header = Cfg.Locked ? "Unlock" : "Lock";
+                toolbarItem.IsChecked = Cfg.ShowToolbar;
+            };
             return m;
         }
 
@@ -188,8 +195,18 @@ namespace PhotoFrame
 
         void SetToolbarVisible(bool on)
         {
+            on = on && Cfg.ShowToolbar;
             toolbar.Visibility = on ? Visibility.Visible : Visibility.Hidden;
             grip.Visibility = on && !Cfg.Locked ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        // also used by the tray ("all widgets")
+        public void SetShowToolbar(bool show)
+        {
+            Cfg.ShowToolbar = show;
+            SetToolbarVisible(show && IsMouseOver);
+            ReloadSettings();
+            SaveSoon();
         }
 
         protected void UpdateLock()

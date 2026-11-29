@@ -51,6 +51,7 @@ namespace PhotoFrame
         public double Sharpen = 35;           // 0..100 unsharp mask strength
         public double Rotation = 0;           // degrees, -180..180, clockwise
         public string Layer = "Desktop";      // Desktop | Normal | Topmost
+        public bool ShowToolbar = true;       // hover toolbar (everything is also in the right-click menu)
         public int StackLevel = 1;            // among desktop widgets: 0 back, 1 middle, 2 front
         public double Opacity = 1.0;
         public string CurrentImage = "";

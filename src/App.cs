@@ -85,6 +85,8 @@ namespace PhotoFrame
             menu.Items.Add("New sticker from clipboard", null, delegate { NewStickerFromClipboard(); });
             menu.Items.Add(new WF.ToolStripSeparator());
             menu.Items.Add("Gather widgets to screen center", null, delegate { Gather(); });
+            menu.Items.Add("Show hover toolbars on all widgets", null, delegate { foreach (var f in Frames) f.SetShowToolbar(true); });
+            menu.Items.Add("Hide hover toolbars on all widgets", null, delegate { foreach (var f in Frames) f.SetShowToolbar(false); });
             menu.Items.Add(new WF.ToolStripSeparator());
             menu.Items.Add("Exit", null, delegate { ExitAll(); });
             Tray = new WF.NotifyIcon { Icon = MakeIcon(), Text = "Desktop widgets", ContextMenuStrip = menu, Visible = true };
