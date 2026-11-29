@@ -100,6 +100,7 @@ namespace PhotoFrame
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed,
                 FontFamily = new FontFamily("Segoe UI")
             };
+            editor.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), MinimalScrollBar);
             editor.TextChanged += delegate
             {
                 if (!unlocked) return;

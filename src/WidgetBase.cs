@@ -362,6 +362,64 @@ namespace PhotoFrame
 
         protected static Brush Frozen(SolidColorBrush b) { b.Freeze(); return b; }
 
+        // Thin rounded vertical scrollbar: no arrows, no track, thumb in the text colour,
+        // faint at rest and brighter on hover/drag. Clicking above/below the thumb pages.
+        static Style minimalScrollBar;
+        public static Style MinimalScrollBar
+        {
+            get
+            {
+                if (minimalScrollBar == null)
+                    minimalScrollBar = (Style)System.Windows.Markup.XamlReader.Parse(@"
+<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>
+  <Setter Property='Width' Value='8'/>
+  <Setter Property='MinWidth' Value='8'/>
+  <Setter Property='Template'>
+    <Setter.Value>
+      <ControlTemplate TargetType='ScrollBar'>
+        <Track x:Name='PART_Track' IsDirectionReversed='True' Focusable='False'>
+          <Track.DecreaseRepeatButton>
+            <RepeatButton Command='ScrollBar.PageUpCommand' Focusable='False'>
+              <RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Border Background='Transparent'/></ControlTemplate></RepeatButton.Template>
+            </RepeatButton>
+          </Track.DecreaseRepeatButton>
+          <Track.Thumb>
+            <Thumb>
+              <Thumb.Template>
+                <ControlTemplate TargetType='Thumb'>
+                  <Border x:Name='bar' Width='3' CornerRadius='1.5' HorizontalAlignment='Center' Margin='0,2'
+                          Background='{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBoxBase}}' Opacity='0.35'/>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property='IsMouseOver' Value='True'>
+                      <Setter TargetName='bar' Property='Opacity' Value='0.6'/>
+                      <Setter TargetName='bar' Property='Width' Value='5'/>
+                      <Setter TargetName='bar' Property='CornerRadius' Value='2.5'/>
+                    </Trigger>
+                    <Trigger Property='IsDragging' Value='True'>
+                      <Setter TargetName='bar' Property='Opacity' Value='0.8'/>
+                      <Setter TargetName='bar' Property='Width' Value='5'/>
+                      <Setter TargetName='bar' Property='CornerRadius' Value='2.5'/>
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Track.Thumb>
+          <Track.IncreaseRepeatButton>
+            <RepeatButton Command='ScrollBar.PageDownCommand' Focusable='False'>
+              <RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Border Background='Transparent'/></ControlTemplate></RepeatButton.Template>
+            </RepeatButton>
+          </Track.IncreaseRepeatButton>
+        </Track>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>");
+                return minimalScrollBar;
+            }
+        }
+
         public static Brush ParseBrush(string s)
         {
             try { return Frozen(new SolidColorBrush((Color)ColorConverter.ConvertFromString(s))); }
