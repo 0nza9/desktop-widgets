@@ -57,9 +57,29 @@ namespace PhotoFrame
 
         public Config(string id) { Id = id; }
 
+        static string dir;
+        public static string DirSource = "";   // how the folder was found (for the startup log)
+
+        // %APPDATA%\PhotoFrameWidget. Right after sign-in Windows can return an empty known-folder path,
+        // so fall back to the environment variables instead of silently using a wrong relative path.
         public static string Dir
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhotoFrameWidget"); }
+            get
+            {
+                if (dir != null) return dir;
+                string b = null;
+                try { b = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData); } catch { }
+                DirSource = "known folder";
+                if (string.IsNullOrEmpty(b)) { b = Environment.GetEnvironmentVariable("APPDATA"); DirSource = "%APPDATA%"; }
+                if (string.IsNullOrEmpty(b))
+                {
+                    string up = Environment.GetEnvironmentVariable("USERPROFILE");
+                    if (!string.IsNullOrEmpty(up)) { b = Path.Combine(up, "AppData", "Roaming"); DirSource = "%USERPROFILE%"; }
+                }
+                if (string.IsNullOrEmpty(b)) { DirSource = "unresolved"; return Path.Combine(Path.GetTempPath(), "PhotoFrameWidget"); }
+                dir = Path.Combine(b, "PhotoFrameWidget");
+                return dir;
+            }
         }
 
         string FilePath { get { return Path.Combine(Dir, Id + ".ini"); } }

@@ -72,6 +72,8 @@ namespace PhotoFrame
             App = app;
             Startup.Repair();
             var ids = Config.ListIds();
+            LogStartup(ids.Count + " [" + string.Join(",", ids.ToArray()) + "] user=" + Environment.UserName
+                + " session=" + System.Diagnostics.Process.GetCurrentProcess().SessionId);
             if (ids.Count == 0) NewWidget("Photo");
             else foreach (var id in ids) Open(Config.Load(id));
 
@@ -86,6 +88,27 @@ namespace PhotoFrame
             menu.Items.Add(new WF.ToolStripSeparator());
             menu.Items.Add("Exit", null, delegate { ExitAll(); });
             Tray = new WF.NotifyIcon { Icon = MakeIcon(), Text = "Desktop widgets", ContextMenuStrip = menu, Visible = true };
+        }
+
+        // one line per launch in %APPDATA%\PhotoFrameWidget\startup.log (kept small)
+        static void LogStartup(string widgetCount)
+        {
+            try
+            {
+                string known = "";
+                try { known = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData); } catch { }
+                string line = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0:yyyy-MM-dd HH:mm:ss}  widgets={1}  dir={2} (via {3})  knownFolder=\"{4}\"  cwd={5}",
+                    DateTime.Now, widgetCount, Config.Dir, Config.DirSource, known, Environment.CurrentDirectory);
+                Directory.CreateDirectory(Config.Dir);
+                string log = Path.Combine(Config.Dir, "startup.log");
+                var lines = new List<string>();
+                if (File.Exists(log)) lines.AddRange(File.ReadAllLines(log));
+                lines.Add(line);
+                if (lines.Count > 30) lines.RemoveRange(0, lines.Count - 30);
+                File.WriteAllLines(log, lines.ToArray());
+            }
+            catch { }
         }
 
         public static void NewWidget(string kind)
